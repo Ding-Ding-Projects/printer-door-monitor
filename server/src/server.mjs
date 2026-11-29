@@ -7,11 +7,12 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CLOSE_CHIMES, OPEN_CHIMES, chimeGcode, findChime } from './chimes.mjs';
+import { CooldownSession, fansGcode } from './cooldown.mjs';
 import { mayPlay } from './door.mjs';
 import { PrinterLink } from './printer.mjs';
 import { KEY_HEADER, LoginLinks, applyProvision, fromLoopback, keyMatches, writeKey } from './provision.mjs';
 import { COOKIE, issue, readCookie, valid } from './session.mjs';
-import { checkPrinter, mergeChime, validPassword } from './settings.mjs';
+import { checkPrinter, mergeChime, mergeCooldown, validPassword } from './settings.mjs';
 import { Store } from './store.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -55,7 +56,27 @@ printer.on('door', async ({ door, open }) => {
   broadcast('door', event);
 });
 
+// The cool down looks at the printer once a second. While the printer is out of reach the
+// session keeps its state, and the timeout is checked as soon as it is back.
+const cooldown = new CooldownSession();
+function cooldownSnapshot() {
+  const { bedTemp, chamberTemp } = printer.status;
+  return { phase: cooldown.phase, remainingSeconds: Math.ceil(cooldown.remainingMs(Date.now()) / 1000), bed: bedTemp, chamber: chamberTemp };
+}
+function checkCooldown() {
+  if (printer.status.connection !== 'connected') return;
+  const { gcodeState, bedTemp, chamberTemp } = printer.status;
+  const action = cooldown.observe({ gcodeState, bed: bedTemp, chamber: chamberTemp }, Date.now(), store.config.cooldown.enabled);
+  if (action) {
+    printer.sendGcode(fansGcode(action === 'on'));
+    console.log(`Cool down after print: fans ${action}`);
+  }
+  broadcast('cooldown', cooldownSnapshot());
+}
+setInterval(checkCooldown, 1000).unref();
+
 function applyPrinterSettings() {
+  cooldown.reset();
   printer.configure(store.config.printer);
 }
 applyPrinterSettings();
@@ -168,6 +189,7 @@ async function route(req, res) {
       status: printer.snapshot(),
       settings: store.publicSettings(),
       chimes: chimeLists(),
+      cooldown: cooldownSnapshot(),
       events: store.events.slice(-500),
       version: VERSION,
     });
@@ -191,6 +213,13 @@ async function route(req, res) {
   if (req.method === 'POST' && p === '/api/chime') {
     store.config.chime = mergeChime(store.config.chime, await body(req));
     await store.save();
+    return send(res, 200, { ok: true, settings: store.publicSettings() });
+  }
+  if (req.method === 'POST' && p === '/api/cooldown') {
+    store.config.cooldown = mergeCooldown(store.config.cooldown, await body(req));
+    await store.save();
+    // Turning it off while the fans run stops them at once.
+    checkCooldown();
     return send(res, 200, { ok: true, settings: store.publicSettings() });
   }
   if (req.method === 'POST' && p === '/api/setup-done') {

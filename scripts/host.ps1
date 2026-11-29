@@ -15,6 +15,7 @@ $Remote = $null
 $Port = 8790
 $Tag = 'latest'
 $SkipPull = $false
+$SetPassword = $false
 for ($i = 0; $i -lt $Arguments.Count; $i++) {
     switch ($Arguments[$i]) {
         '--detached' { $Mode = 'detached' }
@@ -24,6 +25,7 @@ for ($i = 0; $i -lt $Arguments.Count; $i++) {
         '--port' { $Port = [int]$Arguments[++$i] }
         '--tag' { $Tag = $Arguments[++$i] }
         '--skip-pull' { $SkipPull = $true }
+        '--set-password' { $Mode = 'password'; $SetPassword = $true }
         default { Write-Host "Unknown option: $($Arguments[$i])" -ForegroundColor Red; exit 2 }
     }
 }
@@ -163,6 +165,29 @@ function Watch-Logs([string] $Url) {
     }
 }
 
+# Sets a new page password on a running monitor and signs every browser out. The password is
+# typed twice, never shown, and sent to the container on standard input.
+function Set-MonitorPassword {
+    Use-Target
+    Check-Runtime
+    $running = docker inspect --format '{{.State.Running}}' $Container 2>$null
+    if ($running -ne 'true') { Fail "the monitor is not running on $(Target-Name). Start it first with 'host.bat --detached'." }
+    $first = Read-Host -AsSecureString 'New page password (at least 8 characters)'
+    $second = Read-Host -AsSecureString 'Type it again'
+    $plain = [System.Net.NetworkCredential]::new('', $first).Password
+    if ($plain -cne [System.Net.NetworkCredential]::new('', $second).Password) { Fail 'the two entries differ. Nothing was changed.' }
+    if ($plain.Length -lt 8 -or $plain.Length -gt 200) { Fail 'use between 8 and 200 characters. Nothing was changed.' }
+    $request = @{ password = $plain; replacePassword = $true } | ConvertTo-Json -Compress
+    $OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+    $answer = $request | docker exec -i $Container node src/provision-cli.mjs
+    $plain = $null; $request = $null
+    $reply = try { $answer | ConvertFrom-Json } catch { $null }
+    if (-not $reply -or -not $reply.passwordSet) {
+        Fail 'the password was not changed. This needs monitor 1.2.0 or newer: run ''host.bat --detached'' to update, then try again.'
+    }
+    Write-Host 'The new password is set. Every browser has been signed out.' -ForegroundColor Green
+}
+
 function Choose([string] $Title, [string[]] $Options) {
     Write-Host ''
     Write-Host $Title -ForegroundColor Cyan
@@ -189,8 +214,8 @@ if (-not $Mode) {
         New-Item -ItemType Directory -Force -Path (Split-Path $memory) | Out-Null
         Set-Content -Path $memory -Value $Remote
     }
-    $what = Choose 'What should it do?' @('Start in the background', 'Start and watch status and logs', 'Stop', 'Quit')
-    $Mode = @('detached', 'logs', 'stop', 'quit')[$what - 1]
+    $what = Choose 'What should it do?' @('Start in the background', 'Start and watch status and logs', 'Stop', 'Set a new page password', 'Quit')
+    $Mode = @('detached', 'logs', 'stop', 'password', 'quit')[$what - 1]
     if ($Mode -eq 'quit') { exit 0 }
 }
 
@@ -198,5 +223,6 @@ switch ($Mode) {
     'detached' { [void](Start-Monitor) }
     'logs' { $url = Start-Monitor; Watch-Logs $url }
     'stop' { Stop-Monitor }
+    'password' { Set-MonitorPassword }
 }
 exit 0

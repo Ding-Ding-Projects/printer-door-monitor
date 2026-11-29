@@ -1,5 +1,22 @@
 # Handoff
 
+## Password recovery, cool down and a modern page, 1.2.0, 28 November 2026
+
+- A monitor set up before keeps its password in the data volume, so a later setup asked for a
+  password nobody had. `host.bat --set-password` (typed twice, never shown) and Bambu Studio's
+  **Set password** now replace it through `docker exec` with `replacePassword: true`, which also
+  signs every browser out. Provisioning without that flag still never replaces a password.
+- **Cool down**: when a print ends the monitor turns the three fans to full, and off once the bed
+  and chamber are at or under 40 C or after five minutes (`src/cooldown.mjs`,
+  `src/temperatures.mjs`, `POST /api/cooldown`). Off until switched on. Bambu Studio hands it the
+  selected printer's cool down at setup.
+- The page was redesigned; see `design/HANDOFF.md`.
+
+Checked: `npm test` (26 tests). Not checked: the new image in a container, the fan commands and
+temperature readings on a physical printer, `host.bat --set-password` against a running container,
+and the chime note numbering: Bambu Studio now sends printer note numbers (MIDI minus 23), while
+`src/chimes.mjs` still sends MIDI numbers.
+
 ## Setup from another app, 1.1.0, 12 November 2026
 
 Bambu Studio MD3 can now set the monitor up in one click. `src/provision-cli.mjs`, run inside the

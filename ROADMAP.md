@@ -1,5 +1,14 @@
 # Roadmap
 
+## Password recovery, cool down and a modern page, 1.2.0
+
+- [x] Replace a forgotten page password from the hosting computer or from Bambu Studio.
+- [x] Cool the printer down after a print, from the monitor.
+- [ ] Verify the published 1.2.0 image: Compose start, password replacement and the page over the LAN.
+- [ ] Confirm the cool down and its temperature readings on a real H2C.
+- [ ] Confirm on a real H2C which note numbering the chimes need, and match Bambu Studio.
+- [ ] Let the setup wizard set a new page password.
+
 ## Setup from another app, 1.1.0
 
 - [x] Let Bambu Studio set the printer, chimes and a first password through docker exec, never replacing a chosen password.

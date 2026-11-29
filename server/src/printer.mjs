@@ -5,6 +5,7 @@
 import { EventEmitter } from 'node:events';
 import mqtt from 'mqtt';
 import { DoorTracker, readDoors } from './door.mjs';
+import { readTemperatures } from './temperatures.mjs';
 
 export class PrinterLink extends EventEmitter {
   constructor({ connectTimeout = 10000, port = 8883 } = {}) {
@@ -12,7 +13,7 @@ export class PrinterLink extends EventEmitter {
     this.client = null;
     this.settings = null;
     this.tracker = new DoorTracker();
-    this.status = { connection: 'not-configured', error: null, supported: null, gcodeState: null, lastReport: null };
+    this.status = { connection: 'not-configured', error: null, supported: null, gcodeState: null, bedTemp: null, chamberTemp: null, lastReport: null };
     this.sequence = 1;
     this.connectTimeout = connectTimeout;
     this.port = port;
@@ -22,7 +23,7 @@ export class PrinterLink extends EventEmitter {
     this.stop();
     this.settings = settings && settings.host && settings.serial && settings.accessCode ? { ...settings } : null;
     this.tracker.reset();
-    this.status = { connection: this.settings ? 'connecting' : 'not-configured', error: null, supported: null, gcodeState: null, lastReport: null };
+    this.status = { connection: this.settings ? 'connecting' : 'not-configured', error: null, supported: null, gcodeState: null, bedTemp: null, chamberTemp: null, lastReport: null };
     this.emit('status', this.snapshot());
     if (this.settings) this.start();
   }
@@ -82,6 +83,9 @@ export class PrinterLink extends EventEmitter {
     if (!print) return;
     this.status.lastReport = new Date().toISOString();
     if (typeof print.gcode_state === 'string') this.status.gcodeState = print.gcode_state;
+    const { bed, chamber } = readTemperatures(print);
+    if (bed !== null) this.status.bedTemp = bed;
+    if (chamber !== null) this.status.chamberTemp = chamber;
     const { supported, doors } = readDoors(print);
     if (supported !== null) this.status.supported = supported;
     for (const edge of this.tracker.observe(doors)) this.emit('door', edge);

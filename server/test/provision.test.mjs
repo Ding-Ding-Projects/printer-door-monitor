@@ -43,6 +43,45 @@ test('provisioning never replaces a password someone already set', async () => {
   } finally { await done(); }
 });
 
+test('a requested new password replaces the old one and signs browsers out', async () => {
+  const { store, done } = await freshStore();
+  try {
+    await store.setPassword('owner-password');
+    const key = store.config.sessionKey;
+    const result = await applyProvision(store, { password: 'chosen-password', replacePassword: true });
+    assert.equal(result.passwordSet, true);
+    assert.ok(store.checkPassword('chosen-password'));
+    assert.ok(!store.checkPassword('owner-password'));
+    assert.notEqual(store.config.sessionKey, key);
+  } finally { await done(); }
+});
+
+test('a replacement without a usable password changes nothing', async () => {
+  const { store, done } = await freshStore();
+  try {
+    await store.setPassword('owner-password');
+    for (const request of [{ replacePassword: true }, { replacePassword: true, password: 'short' }]) {
+      assert.deepEqual(await applyProvision(store, request), { error: 'password-length' });
+      assert.ok(store.checkPassword('owner-password'));
+    }
+    const ignored = await applyProvision(store, { password: 'other-password', replacePassword: 'yes' });
+    assert.equal(ignored.passwordSet, false);
+    assert.ok(store.checkPassword('owner-password'));
+  } finally { await done(); }
+});
+
+test('provisioning switches the cool down on and off, and ignores other values', async () => {
+  const { store, done } = await freshStore();
+  try {
+    assert.equal(store.config.cooldown.enabled, false);
+    await applyProvision(store, { cooldown: { enabled: true } });
+    assert.equal(store.config.cooldown.enabled, true);
+    await applyProvision(store, { cooldown: { enabled: 'no' } });
+    assert.equal(store.config.cooldown.enabled, true);
+    assert.deepEqual(store.publicSettings().cooldown, { enabled: true });
+  } finally { await done(); }
+});
+
 test('a bad printer setting changes nothing, not even the password', async () => {
   const { store, done } = await freshStore();
   try {

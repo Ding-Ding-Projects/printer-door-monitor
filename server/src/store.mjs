@@ -11,6 +11,7 @@ const DEFAULTS = {
   sessionKey: null,
   printer: { host: '', serial: '', accessCode: '' },
   chime: { enabled: false, open: 'ding_dong', close: 'dong_ding', doors: ['front', 'top', 'left', 'right'] },
+  cooldown: { enabled: false },
   setupDone: false,
 };
 
@@ -32,6 +33,7 @@ export class Store {
         ...saved,
         printer: { ...DEFAULTS.printer, ...(saved.printer || {}) },
         chime: { ...DEFAULTS.chime, ...(saved.chime || {}) },
+        cooldown: { ...DEFAULTS.cooldown, ...(saved.cooldown || {}) },
       };
     } catch (err) {
       if (err.code !== 'ENOENT') throw err;
@@ -73,6 +75,12 @@ export class Store {
     await this.save();
   }
 
+  // A new session key signs every browser out.
+  async replacePassword(password) {
+    this.config.sessionKey = randomBytes(32).toString('hex');
+    await this.setPassword(password);
+  }
+
   checkPassword(password) {
     if (!this.config.passwordHash || typeof password !== 'string') return false;
     const [saltHex, hashHex] = this.config.passwordHash.split(':');
@@ -83,10 +91,11 @@ export class Store {
 
   // The settings as the browser may see them: the access code is never sent back.
   publicSettings() {
-    const { printer, chime, setupDone } = this.config;
+    const { printer, chime, cooldown, setupDone } = this.config;
     return {
       printer: { host: printer.host, serial: printer.serial, accessCodeSet: Boolean(printer.accessCode) },
       chime: { ...chime },
+      cooldown: { ...cooldown },
       setupDone,
     };
   }

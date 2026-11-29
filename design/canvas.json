@@ -1,0 +1,235 @@
+{
+  "v": 3,
+  "title": "Printer Door Monitor redesign",
+  "attachments": {},
+  "boards": {
+    "SignIn.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "Sign in",
+      "page": "access"
+    },
+    "Setup.dc.html": {
+      "x": 2000,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "Setup wizard, printer step",
+      "page": "access"
+    },
+    "Monitor.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 1230,
+      "title": "Monitor workspace",
+      "page": "workspace"
+    },
+    "Log.dc.html": {
+      "x": 2000,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "Door log with regular expression search",
+      "page": "workspace"
+    },
+    "CoolDown.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 1660,
+      "title": "Cool down card, every state",
+      "page": "cooldown"
+    },
+    "Settings.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 1180,
+      "title": "Settings and change password",
+      "page": "settings"
+    },
+    "PhoneMonitor.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 360,
+      "h": 2700,
+      "title": "Phone, monitor",
+      "page": "phone"
+    },
+    "PhoneLog.dc.html": {
+      "x": 920,
+      "y": 0,
+      "w": 360,
+      "h": 2200,
+      "title": "Phone, door log",
+      "page": "phone"
+    },
+    "PhoneSignIn.dc.html": {
+      "x": 1840,
+      "y": 0,
+      "w": 360,
+      "h": 780,
+      "title": "Phone, sign in",
+      "page": "phone"
+    }
+  },
+  "createdOnFiles": {
+    "at": "2026-11-28T00:00:00Z",
+    "v": 1
+  },
+  "designSystems": [],
+  "launch": {
+    "view": "canvas",
+    "page": "access"
+  },
+  "notes": {
+    "title-access": {
+      "x": 0,
+      "y": -300,
+      "kind": "title1",
+      "text": "Printer Door Monitor: Sign-in and setup",
+      "maxW": 3360,
+      "page": "access"
+    },
+    "title-workspace": {
+      "x": 0,
+      "y": -300,
+      "kind": "title1",
+      "text": "Printer Door Monitor: Monitor workspace",
+      "maxW": 3360,
+      "page": "workspace"
+    },
+    "title-cooldown": {
+      "x": 0,
+      "y": -300,
+      "kind": "title1",
+      "text": "Printer Door Monitor: Cool down",
+      "maxW": 3360,
+      "page": "cooldown"
+    },
+    "title-settings": {
+      "x": 0,
+      "y": -300,
+      "kind": "title1",
+      "text": "Printer Door Monitor: Settings and password",
+      "maxW": 3360,
+      "page": "settings"
+    },
+    "title-phone": {
+      "x": 0,
+      "y": -300,
+      "kind": "title1",
+      "text": "Printer Door Monitor: Narrow phone",
+      "maxW": 3360,
+      "page": "phone"
+    },
+    "sticky-signin": {
+      "x": 1520,
+      "y": 0,
+      "w": 320,
+      "fill": "teal",
+      "page": "access",
+      "text": "Sign-in screen with the \"Forgot the password?\" disclosure open. It names host.bat --set-password, the --remote user@host form for another host, and the Door chime card in Bambu Studio.\nTry: the dark and motion Tweaks; the lock icon pops in and the disclosure slides open.\nBuilt in server/public. Not checked with a screen reader yet."
+    },
+    "sticky-setup": {
+      "x": 3520,
+      "y": 0,
+      "w": 320,
+      "fill": "teal",
+      "page": "access",
+      "text": "Setup wizard, step two of four: a numbered stepper (done steps get a tick), outlined fields with labels above them, a show-password toggle on the access code and a live connection chip.\nTry: accent and dark.\nThe step-one Back button stays disabled, as before."
+    },
+    "sticky-monitor": {
+      "x": 1520,
+      "y": 0,
+      "w": 320,
+      "fill": "teal",
+      "page": "workspace",
+      "text": "Monitor workspace at 1440 px. Doors on the left (an open door turns red, its icon swings and a halo pulses), Cool down and Recent activity on the right, Door chime under the doors.\nDoor choice uses filter chips in a fixed grid, so labels no longer wrap. Switches and chips are custom Material 3 controls, not browser checkboxes.\nTry: motion off to see the still end state."
+    },
+    "sticky-log": {
+      "x": 3520,
+      "y": 0,
+      "w": 320,
+      "fill": "teal",
+      "page": "workspace",
+      "text": "Door log with a regular expression search. The .* toggle sits inside the search field, fills with the accent when on and is announced (\"Regular expression on\"); a match count follows.\nThe table uses fixed column widths, so the sticky header lines up with every row. A bad pattern shows an error under the field.\nNew rows slide in at the top when a door moves."
+    },
+    "sticky-cooldown": {
+      "x": 1520,
+      "y": 0,
+      "w": 320,
+      "fill": "teal",
+      "page": "cooldown",
+      "text": "The Cool down card in five states: off, waiting for a print to end, cooling (fan spins, ring counts down from five minutes), cooled (tick pops in) and stopped after five minutes (chamber not reported here).\nThe three plain-language rules sit under the live panel.\nTemperatures and time left come from the cooldown event stream. Not yet checked against a real printer."
+    },
+    "sticky-settings": {
+      "x": 1520,
+      "y": 0,
+      "w": 320,
+      "fill": "teal",
+      "page": "settings",
+      "text": "Settings: language and theme as segmented buttons, printer connection, change password and version.\nThe change password form is shown after a wrong current password: the field is outlined in red and the message is tied to it for screen readers. Under 8 characters and a mismatched repeat are caught before sending."
+    },
+    "sticky-phonemonitor": {
+      "x": 440,
+      "y": 0,
+      "w": 320,
+      "fill": "teal",
+      "page": "phone",
+      "text": "Monitor at 360 px. Navigation moves to a bottom bar; every card stays, stacked. Door tiles go to one column inside a 2 x 2 grid, Preview buttons drop under their menus, door chips sit two per row.\nAll touch targets are at least 48 px."
+    },
+    "sticky-phonelog": {
+      "x": 1360,
+      "y": 0,
+      "w": 320,
+      "fill": "teal",
+      "page": "phone",
+      "text": "Door log at 360 px. Each row becomes a card with every column kept and labelled; the search, regular expression toggle and count stay above.\nTry: dark."
+    },
+    "sticky-phonesignin": {
+      "x": 2280,
+      "y": 0,
+      "w": 320,
+      "fill": "teal",
+      "page": "phone",
+      "text": "Sign in at 360 px with the password help open. Commands stay on one line each."
+    }
+  },
+  "order": [
+    "SignIn.dc.html",
+    "Setup.dc.html",
+    "Monitor.dc.html",
+    "Log.dc.html",
+    "CoolDown.dc.html",
+    "Settings.dc.html",
+    "PhoneMonitor.dc.html",
+    "PhoneLog.dc.html",
+    "PhoneSignIn.dc.html"
+  ],
+  "pages": [
+    {
+      "id": "access",
+      "name": "Sign-in and setup"
+    },
+    {
+      "id": "workspace",
+      "name": "Monitor workspace"
+    },
+    {
+      "id": "cooldown",
+      "name": "Cool down"
+    },
+    {
+      "id": "settings",
+      "name": "Settings and password"
+    },
+    {
+      "id": "phone",
+      "name": "Narrow phone"
+    }
+  ]
+}

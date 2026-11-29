@@ -29,6 +29,7 @@ Pick one of three ways. All of them use the published image
   host.bat --logs
   host.bat --detached --remote docker@my-docker-host
   host.bat --stop --remote docker@my-docker-host
+  host.bat --set-password
   host.bat --detached --port 8791 --tag 1.0.0
   ```
 
@@ -48,11 +49,23 @@ Pick one of three ways. All of them use the published image
 
 Then open `http://<host IP>:8790/`.
 
+## Cool down after a print
+
+Turn on **Cool down** and, when a print finishes, fails or is stopped, the monitor turns the part,
+auxiliary and chamber fans to full until the bed and the chamber (where the printer reports it)
+are at or under 40 °C, or for five minutes at most. It works while every computer with Bambu
+Studio is closed. Switching it on during a print counts; switching it on after a print has ended
+waits for the next one. Turning it off while the fans run stops them, and a new print takes the
+fans over. It is off until you turn it on. It has not been verified on a physical printer.
+
 ## First run
 
 The page starts with a short setup:
 
-1. **Password.** Choose the password for the page. The first visitor sets it.
+1. **Password.** Choose the password for the page. The first visitor sets it. A monitor that
+   was set up before keeps its password in the data volume; if you do not have it, run
+   `host.bat --set-password` on the computer that hosts the monitor (add `--remote user@host`
+   for another host).
 2. **Printer.** Enter the printer's IP address, serial number and LAN access code, all shown on
    the printer screen under its network settings. The monitor connects at once and shows whether
    it worked. The access code stays on the server; the page never shows it again.
@@ -66,7 +79,8 @@ its Door chime card. **Set up door monitor** does all of the above without any t
 published image on this computer or on a Docker host over SSH, waits for it to be healthy, fills in
 the printer selected in Bambu Studio (IP address, serial number, LAN access code) and the chimes
 chosen in the card, and opens the page already signed in. It sets a random password only when the
-monitor has none, and never replaces one someone already chose.
+monitor has none. It replaces an existing one only when you type a new password in the card and
+press **Set password**.
 
 This works through `docker exec`: the server writes a random provisioning key into its data
 volume at every start, and `node src/provision-cli.mjs`, run inside the container, sends the

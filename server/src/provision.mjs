@@ -10,7 +10,7 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { checkPrinter, mergeChime, validPassword } from './settings.mjs';
+import { checkPrinter, mergeChime, mergeCooldown, validPassword } from './settings.mjs';
 
 export const KEY_FILE = 'provision.key';
 export const KEY_HEADER = 'x-provision-key';
@@ -54,28 +54,32 @@ export class LoginLinks {
   }
 }
 
-// Applies a provisioning request to the store. The password is set only when the monitor has
-// none yet, so provisioning never takes the monitor away from someone who already set it up.
-// Returns { error } or { passwordSet, printerChanged }.
+// Applies a provisioning request to the store. A password is set when the monitor has none
+// yet. One that already exists is replaced only when the request says so with
+// `replacePassword: true`, which an app sends after the person asked for a new password; that
+// also signs every browser out. Without the flag, provisioning never takes the monitor away
+// from someone who already set it up. Returns { error } or { passwordSet, printerChanged }.
 export async function applyProvision(store, input) {
   const request = input && typeof input === 'object' ? input : {};
   let passwordSet = false;
-  if (request.password !== undefined && !store.hasPassword()) {
-    if (!validPassword(request.password)) return { error: 'password-length' };
-  }
+  const replace = request.replacePassword === true;
+  if (replace && request.password === undefined) return { error: 'password-length' };
+  const takesPassword = request.password !== undefined && (replace || !store.hasPassword());
+  if (takesPassword && !validPassword(request.password)) return { error: 'password-length' };
   let printer = null;
   if (request.printer !== undefined) {
     const checked = checkPrinter(request.printer, store.config.printer);
     if (checked.error) return { error: checked.error };
     printer = checked.printer;
   }
-  if (request.password !== undefined && !store.hasPassword()) {
-    await store.setPassword(request.password);
+  if (takesPassword) {
+    await (replace && store.hasPassword() ? store.replacePassword(request.password) : store.setPassword(request.password));
     passwordSet = true;
   }
   const printerChanged = Boolean(printer) && JSON.stringify(printer) !== JSON.stringify(store.config.printer);
   if (printer) store.config.printer = printer;
   if (request.chime !== undefined) store.config.chime = mergeChime(store.config.chime, request.chime);
+  if (request.cooldown !== undefined) store.config.cooldown = mergeCooldown(store.config.cooldown, request.cooldown);
   if (request.setupDone === true) store.config.setupDone = true;
   await store.save();
   return { passwordSet, printerChanged };
