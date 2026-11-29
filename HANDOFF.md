@@ -12,6 +12,9 @@
   selected printer's cool down at setup.
 - The page was redesigned; see `design/HANDOFF.md`.
 
+Published from `2962e4c`: image `ghcr.io/ding-ding-projects/printer-door-monitor:1.2.0` (also
+`latest`) for amd64 and arm64, and the normal release `v1.0.0-3` with the setup wizard.
+
 Checked: `npm test` (26 tests). Not checked: the new image in a container, the fan commands and
 temperature readings on a physical printer, `host.bat --set-password` against a running container,
 and the chime note numbering: Bambu Studio now sends printer note numbers (MIDI minus 23), while
