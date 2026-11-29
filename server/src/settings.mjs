@@ -29,7 +29,27 @@ export function mergeChime(current, input) {
   if (typeof input.open === 'string' && OPEN_CHIMES.some((c) => c.id === input.open)) chime.open = input.open;
   if (typeof input.close === 'string' && CLOSE_CHIMES.some((c) => c.id === input.close)) chime.close = input.close;
   if (Array.isArray(input.doors)) chime.doors = input.doors.filter((d) => DOORS.includes(d));
+  if (input.byDoor && typeof input.byDoor === 'object') {
+    const overrides = { ...chime.byDoor };
+    for (const door of DOORS) {
+      const patch = input.byDoor[door];
+      if (!patch || typeof patch !== 'object') continue;
+      const choices = { ...overrides[door] };
+      for (const [edge, catalog] of [['open', OPEN_CHIMES], ['close', CLOSE_CHIMES]]) {
+        if (patch[edge] === null) delete choices[edge];
+        else if (catalog.some(({ id }) => id === patch[edge])) choices[edge] = patch[edge];
+      }
+      if (Object.keys(choices).length) overrides[door] = choices;
+      else delete overrides[door];
+    }
+    chime.byDoor = overrides;
+  }
   return chime;
+}
+
+export function doorChimeId(chime, door, open) {
+  const edge = open ? 'open' : 'close';
+  return chime.byDoor?.[door]?.[edge] ?? chime[edge];
 }
 
 export function mergeCooldown(current, input) {

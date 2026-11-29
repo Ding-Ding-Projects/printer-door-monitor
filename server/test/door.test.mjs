@@ -44,8 +44,8 @@ test('chimes never play during a print', () => {
 test('chime G-code matches the Bambu Studio door chime', () => {
   const g = chimeGcode(findChime(OPEN_CHIMES, 'ding_dong'));
   assert.ok(g.startsWith('M17\nM400 S1\nM1006 S1\n'));
-  assert.ok(g.includes('M1006 A76 B25 L100 C76 D25 M100 E76 F25 N100\n'));
-  assert.ok(g.includes('M1006 A72 B35 L100 C72 D35 M100 E72 F35 N100\n'));
+  assert.ok(g.includes('M1006 A53 B25 L100 C53 D25 M100 E53 F25 N100\n'));
+  assert.ok(g.includes('M1006 A49 B35 L100 C49 D35 M100 E49 F35 N100\n'));
   assert.ok(g.endsWith('M1006 W\nM18\n'));
   assert.ok(chimeGcode(findChime(OPEN_CHIMES, 'shop_bell')).includes('M1006 A0 B4 L0 C0 D4 M0 E0 F4 N0\n'));
   assert.equal(chimeGcode(findChime(CLOSE_CHIMES, SILENT)), '');
@@ -53,7 +53,18 @@ test('chime G-code matches the Bambu Studio door chime', () => {
   for (const list of [OPEN_CHIMES, CLOSE_CHIMES]) {
     assert.equal(new Set(list.map((c) => c.id)).size, list.length);
     assert.equal(list.filter((c) => c.notes.length === 0).length, 1);
-    assert.ok(list.length >= 8);
+    assert.equal(list.length, 20);
+  }
+});
+
+test('each audible chime has a distinct score in the buzzer pitch range', () => {
+  const tunes = [...OPEN_CHIMES, ...CLOSE_CHIMES].filter((ch) => ch.notes.length);
+  assert.equal(new Set(tunes.map(chimeGcode)).size, tunes.length);
+  for (const tune of tunes) {
+    for (const [note, ticks] of tune.notes) {
+      assert.ok(note === 0 || (note >= 24 && note <= 95));
+      assert.ok(Number.isInteger(ticks) && ticks > 0);
+    }
   }
 });
 

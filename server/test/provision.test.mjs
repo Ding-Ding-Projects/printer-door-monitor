@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { LoginLinks, applyProvision, fromLoopback, keyMatches, readKey, writeKey } from '../src/provision.mjs';
+import { doorChimeId } from '../src/settings.mjs';
 import { Store } from '../src/store.mjs';
 
 async function freshStore() {
@@ -124,4 +125,20 @@ test('a sign-in link works once and only within five minutes', () => {
   const late = links.issue(now);
   assert.ok(!links.use(late, now + 5 * 60 * 1000 + 1));
   assert.ok(!links.use('made-up', now));
+});
+
+test('each door and edge inherits independently and survives setup and restart', async () => {
+  const { store, dir, done } = await freshStore();
+  const set = (chime) => applyProvision(store, { chime });
+  try {
+    await set({ byDoor: { front: { open: 'paper_kite', close: 'silent' }, top: { close: 'moonset' },
+      left: { open: 'glass_drops' }, right: { open: 'robin_call' } } });
+    await set({ open: 'shop_bell', close: 'goodnight' });
+    await set({ byDoor: { front: { open: 'moonset' }, top: { close: null } } });
+    const reloaded = new Store(dir);
+    await reloaded.load();
+    const c = reloaded.publicSettings().chime;
+    assert.deepEqual(['front', 'top', 'left', 'right'].map(d => [doorChimeId(c, d, true), doorChimeId(c, d, false)]),
+      [['paper_kite', 'silent'], ['shop_bell', 'goodnight'], ['glass_drops', 'goodnight'], ['robin_call', 'goodnight']]);
+  } finally { await done(); }
 });

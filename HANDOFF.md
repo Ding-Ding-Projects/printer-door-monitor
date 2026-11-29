@@ -1,5 +1,9 @@
 # Handoff
 
+## Door chimes, 1.3.0
+
+Version 1.3.0 adds separate opening and closing choices for all four doors, 24 new tunes, and M1006 pitch encoding matching Bambu Studio. Existing settings supply the defaults. The 28 server tests passed. Browser checks on the built container verified saved choices, Silent, preview requests and restoring defaults at a width of 360 pixels. Physical playback remains unverified.
+
 ## Password recovery, cool down and a modern page, 1.2.0, 28 November 2026
 
 - A monitor set up before keeps its password in the data volume, so a later setup asked for a

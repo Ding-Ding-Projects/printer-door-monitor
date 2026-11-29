@@ -22,6 +22,7 @@ export class Store {
     this.eventsPath = path.join(dir, 'events.jsonl');
     this.config = structuredClone(DEFAULTS);
     this.events = [];
+    this.pendingSave = Promise.resolve();
   }
 
   async load() {
@@ -53,9 +54,14 @@ export class Store {
   }
 
   async save() {
-    const tmp = this.configPath + '.tmp';
-    await writeFile(tmp, JSON.stringify(this.config, null, 2), { mode: 0o600 });
-    await rename(tmp, this.configPath);
+    const snapshot = JSON.stringify(this.config, null, 2);
+    const write = this.pendingSave.then(async () => {
+      const tmp = this.configPath + '.tmp';
+      await writeFile(tmp, snapshot, { mode: 0o600 });
+      await rename(tmp, this.configPath);
+    });
+    this.pendingSave = write.catch(() => {});
+    await write;
   }
 
   async addEvent(event) {

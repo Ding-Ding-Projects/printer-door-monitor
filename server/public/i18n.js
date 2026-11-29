@@ -111,6 +111,9 @@ export const STRINGS = {
 
   chimes: ['Door chime', '門鈴'],
   chimeSwitch: ['Play a chime when a door opens or closes', '門開或者關嘅時候響一下'],
+  chimeTarget: ['Choose chimes for', '選擇要設定鈴聲嘅門'],
+  defaultChimes: ['All doors (defaults)', '所有門（預設）'],
+  inheritChime: ['Use default ({name})', '使用預設（{name}）'],
   whenOpens: ['When a door opens', '門打開嘅時候'],
   whenCloses: ['When a door closes', '門關上嘅時候'],
   preview: ['Preview', '預覽'],

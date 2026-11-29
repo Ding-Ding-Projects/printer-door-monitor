@@ -374,6 +374,45 @@ async function savePrinter(scope, err) {
 
 // ---- door chime ----------------------------------------------------------------
 
+function chimeRow(door, edge) {
+  const settings = state.settings.chime;
+  const list = state.chimes[edge];
+  const fallback = list.find((ch) => ch.id === settings[edge]) || list[0];
+  const options = list.map((ch) => [ch.id, named(ch.name, ch.yue)]);
+  if (door) options.unshift(['', t('inheritChime', { name: [fallback.name, fallback.yue] })]);
+  let saved = door ? settings.byDoor?.[door]?.[edge] ?? '' : fallback.id;
+  const id = 'chime-' + edge;
+  const control = selectBox(id, options, saved, async (value) => {
+    select.disabled = true;
+    button.disabled = true;
+    const patch = door ? { byDoor: { [door]: { [edge]: value || null } } } : { [edge]: value };
+    const r = await api('/api/chime', patch);
+    if (r.ok) {
+      state.settings = r.data.settings;
+      saved = value;
+    } else {
+      select.value = saved;
+      toast(t('saveFailed'));
+    }
+    select.disabled = false;
+    updateButton();
+  });
+  const select = control.querySelector('select');
+  const picked = () => list.find((ch) => ch.id === select.value) || fallback;
+  const button = el('button', { class: 'btn tonal', type: 'button', onclick: async () => {
+    const r = await api('/api/preview', { open: edge === 'open', id: picked().id });
+    toast(r.ok ? t('previewSent') : r.data.error === 'printing' ? t('previewPrinting') : t('previewOffline'));
+  } }, icon('play'), t('preview'));
+  function updateButton() {
+    const ch = picked();
+    button.disabled = ch.silent;
+    button.setAttribute('aria-label', t('previewOf', { name: [ch.name, ch.yue] }));
+  }
+  updateButton();
+  return el('div', { class: 'field' }, el('label', { class: 'flabel', for: id },
+    t(edge === 'open' ? 'whenOpens' : 'whenCloses')), el('div', { class: 'select-row' }, control, button));
+}
+
 function chimeControls() {
   const c = state.settings.chime;
   const wrap = el('div');
@@ -381,29 +420,17 @@ function chimeControls() {
     const r = await api('/api/chime', { enabled: input.checked });
     if (r.ok) state.settings = r.data.settings; else { input.checked = !input.checked; toast(t('saveFailed')); }
   }));
-  for (const open of [true, false]) {
-    const list = open ? state.chimes.open : state.chimes.close;
-    const id = open ? 'chime-open' : 'chime-close';
-    const current = open ? c.open : c.close;
-    const found = () => list.find((x) => x.id === select.value) || list[0];
-    const control = selectBox(id, list.map((ch) => [ch.id, named(ch.name, ch.yue)]), current, async (value) => {
-      const r = await api('/api/chime', { [open ? 'open' : 'close']: value });
-      if (r.ok) state.settings = r.data.settings;
-      updateButton();
-    });
-    const select = control.querySelector('select');
-    const button = el('button', { class: 'btn tonal', type: 'button', onclick: async () => {
-      const r = await api('/api/preview', { open, id: select.value });
-      toast(r.ok ? t('previewSent') : r.data.error === 'printing' ? t('previewPrinting') : t('previewOffline'));
-    } }, icon('play'), t('preview'));
-    const updateButton = () => {
-      const ch = found();
-      button.disabled = ch.silent;
-      button.setAttribute('aria-label', t('previewOf', { name: [ch.name, ch.yue] }));
-    };
-    updateButton();
-    wrap.append(el('div', { class: 'field' }, el('label', { class: 'flabel', for: id }, open ? t('whenOpens') : t('whenCloses')), el('div', { class: 'select-row' }, control, button)));
+  const rows = el('div');
+  const target = selectBox('chime-target', [
+    ['', t('defaultChimes')], ...DOORS.map((d) => [d, t(d)]),
+  ], '', showChoices);
+  wrap.append(el('div', { class: 'field' },
+    el('label', { class: 'flabel', for: 'chime-target' }, t('chimeTarget')), target), rows);
+
+  function showChoices(door) {
+    rows.replaceChildren(...['open', 'close'].map((edge) => chimeRow(door, edge)));
   }
+  showChoices('');
   const chips = el('div', { class: 'chips', role: 'group', 'aria-labelledby': 'chime-doors-h' }, DOORS.map((d) => {
     const on = c.doors.includes(d);
     const chip = el('button', { type: 'button', class: 'chip', 'aria-pressed': String(on), 'data-door': d, onclick: async () => {

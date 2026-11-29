@@ -69,8 +69,7 @@ The page starts with a short setup:
 2. **Printer.** Enter the printer's IP address, serial number and LAN access code, all shown on
    the printer screen under its network settings. The monitor connects at once and shows whether
    it worked. The access code stays on the server; the page never shows it again.
-3. **Chimes.** Turn the chime on, pick one for opening and one for closing, try each with
-   Preview, and choose which doors ring. This step can be skipped.
+3. **Chimes.** Turn the chime on, use **Choose chimes for** to set defaults or give the front door, top cover, left door and right door their own opening and closing sounds. Each list has 19 tunes and **Silent**. **Use default** restores inheritance for that one movement. Try a selection with **Preview**, and choose which doors ring. This step can be skipped.
 
 ### Set up from Bambu Studio in one click
 
@@ -93,7 +92,7 @@ echo '{}' | docker exec -i printer-door-monitor node src/provision-cli.mjs
 ```
 
 The request takes `password`, `printer` (`host`, `serial`, `accessCode`), `chime` (`enabled`,
-`open`, `close`, `doors`) and `setupDone`, all optional; `{}` only asks for a new sign-in link.
+`open`, `close`, `doors`, and optional `byDoor` overrides such as `{"left":{"open":"paper_kite"}}`) and `setupDone`, all optional; `{}` only asks for a new sign-in link.
 
 ## How it works
 

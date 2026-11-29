@@ -12,7 +12,7 @@ import { mayPlay } from './door.mjs';
 import { PrinterLink } from './printer.mjs';
 import { KEY_HEADER, LoginLinks, applyProvision, fromLoopback, keyMatches, writeKey } from './provision.mjs';
 import { COOKIE, issue, readCookie, valid } from './session.mjs';
-import { checkPrinter, mergeChime, mergeCooldown, validPassword } from './settings.mjs';
+import { checkPrinter, doorChimeId, mergeChime, mergeCooldown, validPassword } from './settings.mjs';
 import { Store } from './store.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -41,7 +41,7 @@ printer.on('door', async ({ door, open }) => {
   const { chime } = store.config;
   let outcome = 'off';
   if (chime.enabled && chime.doors.includes(door)) {
-    const picked = findChime(open ? OPEN_CHIMES : CLOSE_CHIMES, open ? chime.open : chime.close);
+    const picked = findChime(open ? OPEN_CHIMES : CLOSE_CHIMES, doorChimeId(chime, door, open));
     if (picked.notes.length === 0) outcome = 'silent';
     else if (!mayPlay(gcodeState)) outcome = 'waited-printing';
     else outcome = printer.sendGcode(chimeGcode(picked)) ? `played:${picked.id}` : 'not-connected';
@@ -211,7 +211,8 @@ async function route(req, res) {
     return send(res, 200, { ok: true, settings: store.publicSettings() });
   }
   if (req.method === 'POST' && p === '/api/chime') {
-    store.config.chime = mergeChime(store.config.chime, await body(req));
+    const patch = await body(req);
+    store.config.chime = mergeChime(store.config.chime, patch);
     await store.save();
     return send(res, 200, { ok: true, settings: store.publicSettings() });
   }
@@ -233,7 +234,7 @@ async function route(req, res) {
     if (picked.notes.length === 0) return send(res, 400, { error: 'silent' });
     if (printer.status.connection !== 'connected') return send(res, 409, { error: 'not-connected' });
     if (!mayPlay(printer.status.gcodeState)) return send(res, 409, { error: 'printing' });
-    printer.sendGcode(chimeGcode(picked));
+    if (!printer.sendGcode(chimeGcode(picked))) return send(res, 409, { error: 'not-connected' });
     return send(res, 200, { ok: true });
   }
   return send(res, 404, { error: 'not-found' });

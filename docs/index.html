@@ -75,7 +75,7 @@
   <div class="cards">
     <div class="card"><h3>Every door</h3><p>Front door, top cover, left and right doors, each shown open or closed as soon as the printer reports it.</p></div>
     <div class="card"><h3>A door log</h3><p>Every opening and closing with the time, how long the door stayed open, and what the chime did. Search it, with regular expressions if you like.</p></div>
-    <div class="card"><h3>Door chimes</h3><p>Seven chimes for opening and seven for closing, from a classic ding-dong to the Westminster phrases. Preview them on the printer. They wait while it prints.</p></div>
+    <div class="card"><h3>Door chimes</h3><p>Nineteen tunes for opening and nineteen for closing, from a classic ding-dong to the Westminster phrases. Preview them on the printer. They wait while it prints.</p></div>
     <div class="card"><h3>Runs anywhere with Docker</h3><p>One image for x86-64 and ARM64. Install it with a GUI wizard, a double-click on host.bat, or Docker Compose.</p></div>
   </div>
   <h2>Try the door log</h2>
@@ -113,12 +113,12 @@ docker compose up -d</code></pre>
   <ol class="steps">
     <li><strong>Password.</strong> The first visitor chooses the password for the page.</li>
     <li><strong>Printer.</strong> Enter the printer's IP address, serial number and LAN access code from its screen. The monitor connects at once and shows whether it worked. The access code stays on the server and is never shown again.</li>
-    <li><strong>Chimes.</strong> Turn the chime on, pick the opening and closing chimes, try them with Preview, and choose which doors ring. You can skip this.</li>
+    <li><strong>Chimes.</strong> Turn the chime on, pick the opening and closing defaults, then use <strong>Choose chimes for</strong> to customize any door. Each movement can use its own tune, Silent or the default. Try it with Preview and choose which doors ring. You can skip this.</li>
   </ol>
   <h2>The page</h2>
   <ul>
     <li><strong>Doors:</strong> each door open, closed or not reported, with the print state and the time of the last report.</li>
-    <li><strong>Door chime:</strong> the switch, both chimes with Preview, and the doors that ring.</li>
+    <li><strong>Door chime:</strong> the switch, shared defaults, per-door opening and closing tunes with Preview, and the doors that ring.</li>
     <li><strong>Settings:</strong> language (English, Cantonese or both), theme, and the printer connection.</li>
     <li><strong>Door log:</strong> newest first, with a search box and a regular expression switch.</li>
   </ul>
@@ -132,6 +132,18 @@ docker compose up -d</code></pre>
     <tr><td>Hello chirp</td><td>Soft latch</td></tr>
     <tr><td>Marimba up</td><td>Double tap</td></tr>
     <tr><td>Single ping</td><td>Bye chirp</td></tr>
+    <tr><td>Sunlit steps</td><td>Evening steps</td></tr>
+    <tr><td>Porch swing</td><td>Velvet curtain</td></tr>
+    <tr><td>Glass drops</td><td>Night ferry</td></tr>
+    <tr><td>Paper kite</td><td>Cedar box</td></tr>
+    <tr><td>Morning post</td><td>Last lantern</td></tr>
+    <tr><td>Harbor lights</td><td>Rain on glass</td></tr>
+    <tr><td>Robin call</td><td>Library bell</td></tr>
+    <tr><td>Lantern waltz</td><td>Slow waltz</td></tr>
+    <tr><td>Brass knock</td><td>Harbor fog</td></tr>
+    <tr><td>Garden gate</td><td>Pocket watch</td></tr>
+    <tr><td>First ferry</td><td>Quiet platform</td></tr>
+    <tr><td>Clockwork skip</td><td>Moonset</td></tr>
     <tr><td>Silent</td><td>Silent</td></tr>
   </table>
 </section>

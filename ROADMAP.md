@@ -1,5 +1,11 @@
 # Roadmap
 
+## Door chimes, 1.3.0
+
+- [x] Preserve shared defaults and allow independent sounds for each door and movement.
+- [x] Add twelve opening and twelve closing melodies and match the native buzzer pitch encoding.
+- [ ] Listen to automatic and preview chimes on a physical printer.
+
 ## Password recovery, cool down and a modern page, 1.2.0
 
 - [x] Replace a forgotten page password from the hosting computer or from Bambu Studio.
