@@ -12,7 +12,7 @@ import { mayPlay } from './door.mjs';
 import { PrinterLink } from './printer.mjs';
 import { KEY_HEADER, LoginLinks, applyProvision, fromLoopback, keyMatches, writeKey } from './provision.mjs';
 import { COOKIE, issue, readCookie, valid } from './session.mjs';
-import { checkPrinter, doorChimeId, mergeChime, mergeCooldown, validPassword } from './settings.mjs';
+import { checkPrinter, doorChimeId, mergeChime, validPassword } from './settings.mjs';
 import { Store } from './store.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -149,6 +149,7 @@ async function route(req, res) {
     const result = await applyProvision(store, await body(req));
     if (result.error) return send(res, 400, result);
     if (result.printerChanged) applyPrinterSettings();
+    broadcast('cooldown-setting', store.config.cooldown);
     return send(res, 200, {
       ok: true,
       passwordSet: result.passwordSet,
@@ -197,6 +198,7 @@ async function route(req, res) {
   if (req.method === 'GET' && p === '/api/stream') {
     res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
     res.write(`event: status\ndata: ${JSON.stringify(printer.snapshot())}\n\n`);
+    res.write(`event: cooldown-setting\ndata: ${JSON.stringify(store.config.cooldown)}\n\n`);
     streams.add(res);
     const ping = setInterval(() => res.write(': ping\n\n'), 25000);
     req.on('close', () => { clearInterval(ping); streams.delete(res); });
@@ -217,8 +219,22 @@ async function route(req, res) {
     return send(res, 200, { ok: true, settings: store.publicSettings() });
   }
   if (req.method === 'POST' && p === '/api/cooldown') {
-    store.config.cooldown = mergeCooldown(store.config.cooldown, await body(req));
-    await store.save();
+    const { enabled } = await body(req);
+    if (typeof enabled !== 'boolean') return send(res, 400, { error: 'invalid-cooldown' });
+    const previous = store.config.cooldown;
+    const configured = store.config.cooldownConfigured;
+    store.setCooldown(enabled);
+    const updated = store.config.cooldown;
+    try {
+      await store.save();
+    } catch (err) {
+      if (store.config.cooldown === updated) {
+        store.config.cooldown = previous;
+        store.config.cooldownConfigured = configured;
+      }
+      throw err;
+    }
+    broadcast('cooldown-setting', store.config.cooldown);
     // Turning it off while the fans run stops them at once.
     checkCooldown();
     return send(res, 200, { ok: true, settings: store.publicSettings() });

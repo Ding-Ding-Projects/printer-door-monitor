@@ -25,6 +25,7 @@ let freshEvent = null;
 let logQuery = '';
 let logRegex = false;
 let coolSupported = true;
+let pendingCooldown = null;
 
 // ---- small helpers -------------------------------------------------------------
 
@@ -264,6 +265,11 @@ function connectStream() {
     renderDoors();
     renderRecent();
     renderLog();
+  });
+  stream.addEventListener('cooldown-setting', (e) => {
+    state.settings.cooldown = JSON.parse(e.data);
+    coolSupported = true;
+    renderCool();
   });
   stream.addEventListener('cooldown', (e) => {
     state.cooldown = JSON.parse(e.data);
@@ -564,9 +570,17 @@ function renderCool() {
   if (!box.firstChild) {
     box.append(
       switchRow('cool-on', t('coolSwitch'), enabled, async (input) => {
-        const r = await api('/api/cooldown', { enabled: input.checked });
-        if (r.ok && r.data.settings) { state.settings = r.data.settings; coolSupported = true; renderCool(); }
-        else { input.checked = !input.checked; toast(r.status === 404 ? t('coolUnsupported') : t('saveFailed')); }
+        pendingCooldown = input.checked;
+        input.disabled = true;
+        const r = await api('/api/cooldown', { enabled: pendingCooldown });
+        pendingCooldown = null;
+        if (r.ok && r.data.settings?.cooldown) {
+          state.settings.cooldown = r.data.settings.cooldown;
+          toast(t('saved'));
+        } else {
+          toast(r.status === 404 ? t('coolUnsupported') : t('saveFailed'));
+        }
+        renderCool();
       }),
       el('div', { id: 'cool-live' }),
       el('ul', { class: 'rules' },
@@ -574,7 +588,9 @@ function renderCool() {
         el('li', {}, icon('power'), t('coolStudio')),
         el('li', {}, icon('clock'), t('coolTiming'))));
   }
-  box.querySelector('#cool-on').checked = enabled;
+  const toggle = box.querySelector('#cool-on');
+  toggle.checked = pendingCooldown ?? enabled;
+  toggle.disabled = pendingCooldown !== null || !coolSupported;
   const names = { idle: 'phaseIdle', cooling: 'phaseCooling', cooled: 'phaseCooled', 'timed-out': 'phaseTimedOut', off: 'phaseOff' };
   const details = { idle: 'detailIdle', cooling: 'detailCooling', cooled: 'detailCooled', 'timed-out': 'detailTimedOut', off: 'detailOff' };
   const icons = { idle: 'clock', cooling: 'fan', cooled: 'check', 'timed-out': 'alert', off: 'power' };

@@ -71,6 +71,8 @@ The page starts with a short setup:
    it worked. The access code stays on the server; the page never shows it again.
 3. **Chimes.** Turn the chime on, use **Choose chimes for** to set defaults or give the front door, top cover, left door and right door their own opening and closing sounds. Each list has 19 tunes and **Silent**. **Use default** restores inheritance for that one movement. Try a selection with **Preview**, and choose which doors ring. This step can be skipped.
 
+The **Cool down after each print** switch saves immediately. Its saved state appears in other open monitor tabs. Running setup again preserves the choice.
+
 ### Set up from Bambu Studio in one click
 
 The Device page of the Material Design build of Bambu Studio has a **Door monitor** section in

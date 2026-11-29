@@ -1,5 +1,9 @@
 # Roadmap
 
+## Cool-down persistence, 1.3.1
+
+- [x] Preserve an explicit on or off setting through repeated setup and restart and keep open tabs synchronized.
+
 ## Door chimes, 1.3.0
 
 - [x] Preserve shared defaults and allow independent sounds for each door and movement.

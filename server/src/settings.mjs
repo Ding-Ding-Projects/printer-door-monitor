@@ -52,12 +52,6 @@ export function doorChimeId(chime, door, open) {
   return chime.byDoor?.[door]?.[edge] ?? chime[edge];
 }
 
-export function mergeCooldown(current, input) {
-  const cooldown = { ...current };
-  if (input && typeof input.enabled === 'boolean') cooldown.enabled = input.enabled;
-  return cooldown;
-}
-
 export function validPassword(password) {
   return typeof password === 'string' && password.length >= 8 && password.length <= 200;
 }

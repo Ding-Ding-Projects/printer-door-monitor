@@ -12,6 +12,7 @@ const DEFAULTS = {
   printer: { host: '', serial: '', accessCode: '' },
   chime: { enabled: false, open: 'ding_dong', close: 'dong_ding', doors: ['front', 'top', 'left', 'right'] },
   cooldown: { enabled: false },
+  cooldownConfigured: false,
   setupDone: false,
 };
 
@@ -35,6 +36,7 @@ export class Store {
         printer: { ...DEFAULTS.printer, ...(saved.printer || {}) },
         chime: { ...DEFAULTS.chime, ...(saved.chime || {}) },
         cooldown: { ...DEFAULTS.cooldown, ...(saved.cooldown || {}) },
+        cooldownConfigured: saved.cooldownConfigured ?? (saved.setupDone === true && typeof saved.cooldown?.enabled === 'boolean'),
       };
     } catch (err) {
       if (err.code !== 'ENOENT') throw err;
@@ -51,6 +53,12 @@ export class Store {
     } catch (err) {
       if (err.code !== 'ENOENT') throw err;
     }
+  }
+
+  setCooldown(enabled) {
+    if (typeof enabled !== 'boolean') return;
+    this.config.cooldown = { ...this.config.cooldown, enabled };
+    this.config.cooldownConfigured = true;
   }
 
   async save() {

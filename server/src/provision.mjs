@@ -10,7 +10,7 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { checkPrinter, mergeChime, mergeCooldown, validPassword } from './settings.mjs';
+import { checkPrinter, mergeChime, validPassword } from './settings.mjs';
 
 export const KEY_FILE = 'provision.key';
 export const KEY_HEADER = 'x-provision-key';
@@ -79,7 +79,10 @@ export async function applyProvision(store, input) {
   const printerChanged = Boolean(printer) && JSON.stringify(printer) !== JSON.stringify(store.config.printer);
   if (printer) store.config.printer = printer;
   if (request.chime !== undefined) store.config.chime = mergeChime(store.config.chime, request.chime);
-  if (request.cooldown !== undefined) store.config.cooldown = mergeCooldown(store.config.cooldown, request.cooldown);
+  // Studio sends both chime and cooldown defaults during setup. Its explicit
+  // cooldown switch sends only cooldown and should still update an existing monitor.
+  const setupDefaults = request.chime !== undefined || request.setupDone === true;
+  if (!setupDefaults || !store.config.cooldownConfigured) store.setCooldown(request.cooldown?.enabled);
   if (request.setupDone === true) store.config.setupDone = true;
   await store.save();
   return { passwordSet, printerChanged };

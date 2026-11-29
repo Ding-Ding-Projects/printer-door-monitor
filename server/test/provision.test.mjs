@@ -142,3 +142,19 @@ test('each door and edge inherits independently and survives setup and restart',
       [['paper_kite', 'silent'], ['shop_bell', 'goodnight'], ['glass_drops', 'goodnight'], ['robin_call', 'goodnight']]);
   } finally { await done(); }
 });
+
+test('setup seeds cool down once; later setup preserves an explicit on or off choice after restart', async () => {
+  const { store, dir, done } = await freshStore();
+  const setup = (s, enabled) => applyProvision(s, { printer: PRINTER, chime: { enabled: true }, cooldown: { enabled }, setupDone: true });
+  try {
+    await setup(store, true);
+    assert.equal(store.config.cooldown.enabled, true);
+    await setup(store, false);
+    assert.equal(store.config.cooldown.enabled, true);
+    await applyProvision(store, { cooldown: { enabled: false } });
+    const restored = new Store(dir);
+    await restored.load();
+    await setup(restored, true);
+    assert.equal(restored.publicSettings().cooldown.enabled, false);
+  } finally { await done(); }
+});
