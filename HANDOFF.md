@@ -1,5 +1,25 @@
 # Handoff
 
+## Print queue and history, 1.4.0, 8 December 2026
+
+- **Queue** (`src/queue.mjs`, `src/ftps.mjs`, `POST /api/queue`): Bambu Studio uploads the sliced
+  3MF with the monitor password in `x-monitor-password` and its print options as base64 JSON in
+  `x-print-params`. `nextAction` sends a job only when the printer is connected and idle, finished
+  or failed for 10 seconds, no cool down runs and, with **Wait for a clear plate** on (default),
+  a door opened and closed after the last finished print. A send uploads over FTPS port 990 and
+  publishes `project_file`; no start within 3 minutes, an upload error or a refused reply retries
+  after 20 s doubling to 10 min, 20 attempts at most. A print that fails on the printer is marked
+  failed and waits for a manual retry.
+- **History** (`src/history.mjs`): JSON lines per day in a Git repository in `DATA/history`,
+  committed every minute and on shutdown, never pruned. The image now installs `git`.
+- **Pages**: Queue and History in `public/app.js`, designed in `design/Queue.dc.html` and
+  `design/History.dc.html`.
+
+Checked: `npm test` (41 tests); a scratch server with uploads, reorder, cancel, history search,
+regex, export and bundle; both pages in a browser at 1280 and 375 pixels with live updates.
+Not checked: a send to a physical printer (FTPS, `project_file` reply, AMS mapping on the H2C)
+and the published image.
+
 ## Cool-down persistence, 1.3.1
 
 Cool down now keeps the choice made on the monitor when Bambu Studio runs setup again. The dedicated Bambu Studio switch can still change it. Browser checks verified both switch positions, synchronization across two tabs, page reload, repeated setup, and a container restart. All 29 server tests passed.

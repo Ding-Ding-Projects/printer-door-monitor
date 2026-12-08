@@ -49,6 +49,35 @@ Pick one of three ways. All of them use the published image
 
 Then open `http://<host IP>:8790/`.
 
+## Print queue
+
+When the printer is busy, Bambu Studio can hand the job to the monitor instead of giving up: the
+**Queue** button in the Send print job dialog uploads the sliced 3MF here. The monitor keeps the
+file in its data volume and sends the next job by itself once the printer reports idle, finished
+or failed, no cool down is running and, after a finished print, the plate has been cleared (a door
+opened and closed, or **Plate is clear** pressed on the page; this wait can be switched off). The
+file goes to the printer over FTPS on port 990 and the print starts with the same `project_file`
+command Bambu Studio sends, with the plate, filament mapping and options chosen in the dialog.
+
+A failed upload, a refused command or a printer that never starts keeps the job and tries again
+after 20 seconds, then waits twice as long each time up to 10 minutes, for at most 20 attempts. A
+print that fails on the printer is not restarted by itself. The **Queue** page shows every job
+with its state, lets you reorder, retry, cancel or pause the queue, and keeps the last 100
+finished jobs. It has not been verified on a physical printer.
+
+![Queue page](docs/screenshots/queue.jpg)
+
+## History kept forever
+
+Every printer state change, printer error and HMS code, door event, queue change, cool down action,
+connection change and a temperature sample every five minutes is written to a Git repository in
+the data volume (`history/`), one file per day (`YYYY/MM/DD.jsonl`), committed every minute and
+never pruned. The **History** page lists the days, filters by kind, searches with plain text or a
+regular expression, exports a range of days as JSON lines and downloads the whole repository as
+a Git bundle that `git clone` reads directly.
+
+![History page](docs/screenshots/history.jpg)
+
 ## Cool down after a print
 
 Turn on **Cool down** and, when a print finishes, fails or is stopped, the monitor turns the part,

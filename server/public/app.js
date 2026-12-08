@@ -84,6 +84,13 @@ const ICONS = {
   moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/>',
   alert: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
   power: '<path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.8 0"/>',
+  queue: '<path d="M4 6h16M4 12h10M4 18h7"/><path d="m16 15 4 3-4 3z"/>',
+  history: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>',
+  retry: '<path d="M3 12a9 9 0 0 1 15.5-6.2L21 8M21 3v5h-5M21 12a9 9 0 0 1-15.5 6.2L3 16M3 21v-5h5"/>',
+  upload: '<path d="M12 19V5M6 11l6-6 6 6"/>',
+  close: '<path d="M6 6l12 12M18 6 6 18"/>',
+  up: '<path d="m6 15 6-6 6 6"/>',
+  down: '<path d="m6 9 6 6 6-6"/>',
 };
 function icon(name, cls = '') {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -180,7 +187,7 @@ function setNav(visible) {
   if (!visible) return;
   nav.setAttribute('aria-label', t('mainNav'));
   const tab = currentTab();
-  nav.replaceChildren(...[['monitor', 'home', 'navMonitor'], ['log', 'list', 'navLog'], ['settings', 'tune', 'navSettings']].map(([id, ic, key]) =>
+  nav.replaceChildren(...[['monitor', 'home', 'navMonitor'], ['log', 'list', 'navLog'], ['queue', 'queue', 'navQueue'], ['history', 'history', 'navHistory'], ['settings', 'tune', 'navSettings']].map(([id, ic, key]) =>
     el('button', { type: 'button', 'aria-current': id === tab ? 'page' : null, onclick: () => go(id) }, icon(ic), el('span', { class: 'nl' }, t(key)))));
 }
 
@@ -241,6 +248,7 @@ async function loadState() {
   if (!r.ok) { toast(t('error')); return false; }
   state = r.data;
   state.events = state.events || [];
+  state.queue = state.queue || { jobs: [], settings: {}, wait: '', plateClear: true };
   coolSupported = Boolean(state.settings && state.settings.cooldown);
   state.cooldown = state.cooldown || { phase: 'idle', remainingSeconds: 0, bed: null, chamber: null };
   signOut.hidden = false;
@@ -256,6 +264,7 @@ function connectStream() {
     state.status = JSON.parse(e.data);
     renderConnection();
     renderDoors();
+    if (currentTab() === 'queue' && state.queue.jobs.some((j) => j.state === 'printing')) renderQueue();
     if (view === 'wizard' && wizardStep === 1) renderWizardConnection();
   });
   stream.addEventListener('door', (e) => {
@@ -274,6 +283,12 @@ function connectStream() {
   stream.addEventListener('cooldown', (e) => {
     state.cooldown = JSON.parse(e.data);
     renderCool();
+  });
+  stream.addEventListener('queue', (e) => {
+    const prev = state.queue;
+    state.queue = JSON.parse(e.data);
+    renderQueue();
+    noticeQueueChange(prev, state.queue);
   });
 }
 
@@ -455,7 +470,7 @@ function chimeControls() {
 
 function currentTab() {
   const h = location.hash.slice(1);
-  return ['monitor', 'log', 'settings'].includes(h) ? h : 'monitor';
+  return ['monitor', 'log', 'queue', 'history', 'settings'].includes(h) ? h : 'monitor';
 }
 
 function go(tab) {
@@ -483,6 +498,10 @@ function showWorkspace() {
   let page;
   if (tab === 'log') {
     page = el('div', { class: 'page' }, pageHead(t('log'), t('logIntro')), logCard());
+  } else if (tab === 'queue') {
+    page = queuePage();
+  } else if (tab === 'history') {
+    page = historyPage();
   } else if (tab === 'settings') {
     page = el('div', { class: 'page' }, pageHead(t('settings')), settingsPage());
   } else {
@@ -500,6 +519,7 @@ function showWorkspace() {
   renderCool();
   renderRecent();
   renderLog();
+  if (tab === 'history') loadHistoryDays();
 }
 
 function lastEventFor(door) {
@@ -717,6 +737,198 @@ function renderLog() {
   const head = el('tr', {}, ['colTime', 'colDoor', 'colEvent', 'colOpenFor', 'chimeColumn', 'printState'].map((k) => el('th', { scope: 'col' }, t(k))));
   table.replaceChildren(cols, el('thead', {}, head), el('tbody', {}, rows.length ? rows
     : el('tr', {}, el('td', { colspan: 6, class: 'empty-cell' }, state.events.length ? t('noMatches') : t('noEvents')))));
+}
+
+// ---- print queue ---------------------------------------------------------------
+
+const JOB_ICON = { waiting: 'clock', retrying: 'retry', sending: 'upload', starting: 'upload', printing: 'printer', done: 'check', failed: 'alert', cancelled: 'close' };
+const LIVE_JOBS = ['waiting', 'retrying', 'sending', 'starting', 'printing'];
+
+function queuePage() {
+  const q = state.queue || { jobs: [], settings: {}, wait: '', plateClear: true };
+  const paused = Boolean(q.settings.paused);
+  const pill = el('span', { class: 'qpill' + (paused ? ' off' : '') }, icon(paused ? 'power' : 'clock'), el('span', {}, paused ? t('queuePaused') : t('queueRunning')));
+  const pause = el('button', { class: 'btn outlined', type: 'button', onclick: () => queueSettings({ paused: !paused }) }, paused ? t('resumeQueue') : t('pauseQueue'));
+  const head = el('div', { class: 'page-head' }, el('div', {}, el('h1', {}, t('queueTitle')), el('p', {}, t('queueIntro'))), el('div', { class: 'toolbar' }, pill, pause));
+  const live = q.jobs.filter((j) => LIVE_JOBS.includes(j.state));
+  const finished = q.jobs.filter((j) => !LIVE_JOBS.includes(j.state)).slice(-12).reverse();
+  const waitLine = live.length ? t('wait_' + (q.wait || 'busy')) : t('queueEmpty');
+  const plate = !q.plateClear && q.settings.waitForClear
+    ? el('div', { class: 'qplate', role: 'status' }, icon('info'), el('span', {}, t('plateWaiting')),
+      el('button', { class: 'btn tonal', type: 'button', onclick: async () => { const r = await api('/api/queue/plate-clear', {}); if (!r.ok) toast(t('error')); } }, t('plateIsClear')))
+    : null;
+  const main = card({ class: 'card qcard', style: '--i:0' }, 'list', t('queueCount', { n: live.length }),
+    el('p', { class: 'qsub', 'aria-live': 'polite' }, waitLine), plate,
+    live.length ? el('ol', { class: 'qlist' }, live.map((j, i) => jobRow(j, i, live))) : el('p', { class: 'empty-cell' }, t('queueHowTo')));
+  const rules = card({ class: 'card qcard', style: '--i:1' }, 'info', t('queueRulesTitle'),
+    el('ul', { class: 'qrules' }, ['queueRule1', 'queueRule2', 'queueRule3', 'queueRule4'].map((k) => el('li', {}, t(k)))),
+    switchRow('q-clear', t('waitForClear'), q.settings.waitForClear !== false, (input) => queueSettings({ waitForClear: input.checked })));
+  const done = card({ class: 'card qcard', style: '--i:2' }, 'clock', t('queueFinished'),
+    finished.length ? el('ol', { class: 'qlist' }, finished.map((j, i) => jobRow(j, i + live.length, []))) : el('p', { class: 'empty-cell' }, t('queueNoneFinished')));
+  return el('div', { class: 'page', id: 'queue-page' }, head, el('div', { class: 'qgrid' }, main, el('div', { class: 'qside-col' }, rules, done)));
+}
+
+function jobRow(j, i, order) {
+  const m = j.meta || {};
+  const mins = Number(m.minutes);
+  const time = m.time || (mins > 0 ? `${Math.floor(mins / 60)}h${String(Math.round(mins % 60)).padStart(2, '0')}m` : null);
+  const grams = m.filament || (Number(m.grams) > 0 ? `${Number(m.grams).toFixed(2)} g` : null);
+  const meta = [t('plateN', { n: j.plate }), time, grams, j.size ? `${Math.max(1, Math.round(j.size / 1024))} KB` : null, t('fromSource', { s: j.source || 'Bambu Studio' })].filter(Boolean).join(' · ');
+  let detail = '';
+  if (j.state === 'waiting') detail = order.indexOf(j) === 0 ? t('jobNext') : t('jobPosition', { n: order.indexOf(j) + 1 });
+  else if (j.state === 'retrying') detail = t('jobRetry', { n: j.attempts, t: j.nextTryAt ? fmtTime(j.nextTryAt, false) : t('soon') });
+  else if (j.state === 'sending') detail = t('jobSending', { n: j.attempts || 1 });
+  else if (j.state === 'starting') detail = t('jobStarting');
+  else if (j.state === 'printing') detail = t('jobPrinting', { t: fmtTime(j.startedAt || j.sentAt, false) });
+  else if (j.state === 'done') detail = t('jobDone', { t: fmtTime(j.finishedAt, false), n: j.attempts || 1 });
+  else if (j.state === 'cancelled') detail = t('jobCancelled', { t: fmtTime(j.finishedAt, false) });
+  else if (j.state === 'failed') detail = t('jobFailed', { t: fmtTime(j.finishedAt, false) });
+  const act = (path, label, cls = 'btn text') => el('button', { class: cls, type: 'button', onclick: async () => {
+    const r = await api(`/api/queue/${encodeURIComponent(j.id)}/${path}`, {});
+    if (!r.ok) toast(t('error'));
+  } }, label);
+  const k = order.indexOf(j);
+  const actions = [];
+  if (j.state === 'waiting' || j.state === 'retrying') {
+    if (k > 0) actions.push(el('button', { class: 'icon-btn', type: 'button', 'aria-label': t('moveUp'), title: t('moveUp'), onclick: () => api(`/api/queue/${encodeURIComponent(j.id)}/up`, {}) }, icon('up')));
+    if (k >= 0 && k < order.filter((o) => o.state === 'waiting' || o.state === 'retrying').length - 1) actions.push(el('button', { class: 'icon-btn', type: 'button', 'aria-label': t('moveDown'), title: t('moveDown'), onclick: () => api(`/api/queue/${encodeURIComponent(j.id)}/down`, {}) }, icon('down')));
+  }
+  if (j.state === 'retrying' || j.state === 'failed') actions.push(act('retry', t('retryNow'), 'btn tonal'));
+  if (['waiting', 'retrying', 'failed'].includes(j.state)) actions.push(act('cancel', t('cancel')));
+  return el('li', { class: `qjob ${j.state}`, style: `--i:${i}` },
+    el('span', { class: 'qico' }, icon(JOB_ICON[j.state] || 'clock')),
+    el('div', { class: 'qmain' }, el('div', { class: 'qname' }, j.name), el('div', { class: 'qmeta' }, meta),
+      detail ? el('div', { class: 'qdetail' }, detail) : null,
+      j.lastError && j.state !== 'done' ? el('div', { class: 'qerr' }, j.lastError) : null,
+      j.state === 'printing' && state.status && Number.isFinite(state.status.percent) ? el('div', { class: 'qbar', role: 'progressbar', 'aria-valuenow': state.status.percent, 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-label': t('progress') }, el('span', { style: `width:${state.status.percent}%` })) : null),
+    el('div', { class: 'qside' }, el('span', { class: 'qstate' }, t('job_' + j.state)), el('div', { class: 'qact' }, actions)));
+}
+
+async function queueSettings(change) {
+  const r = await api('/api/queue/settings', change);
+  if (!r.ok) toast(t('error'));
+}
+
+function renderQueue() {
+  const page = document.getElementById('queue-page');
+  if (!page) return;
+  const focus = document.activeElement && document.activeElement.id;
+  page.replaceWith(queuePage());
+  if (focus) { const again = document.getElementById(focus); if (again) again.focus(); }
+}
+
+// ---- history -------------------------------------------------------------------
+
+const HISTORY_KINDS = ['printer', 'error', 'door', 'queue', 'cooldown', 'connection', 'temperature', 'system'];
+const history = { day: '', q: '', regex: false, kinds: HISTORY_KINDS.filter((k) => k !== 'temperature'), days: [], timer: null };
+
+function historyPage() {
+  const today = new Date().toISOString().slice(0, 10);
+  const from = el('input', { type: 'date', id: 'h-from', class: 'input date', value: history.from || today, 'aria-label': t('exportFrom'), onchange: () => { history.from = from.value; } });
+  const to = el('input', { type: 'date', id: 'h-to', class: 'input date', value: history.to || today, 'aria-label': t('exportTo'), onchange: () => { history.to = to.value; } });
+  const exportBtn = el('button', { class: 'btn outlined', type: 'button', onclick: () => exportHistory(from.value, to.value) }, t('exportRange'));
+  const bundleBtn = el('a', { class: 'btn tonal', href: '/api/history/bundle', download: 'door-monitor-history.bundle' }, t('downloadRepo'));
+  const head = el('div', { class: 'page-head' }, el('div', {}, el('h1', {}, t('historyTitle')), el('p', {}, t('historyIntro'))), el('div', { class: 'toolbar hexport' }, from, el('span', { 'aria-hidden': 'true' }, '–'), to, exportBtn, bundleBtn));
+  const days = card({ class: 'card hdays', style: '--i:0' }, 'clock', t('days'), el('ol', { id: 'h-days' }), el('div', { class: 'hrepo', id: 'h-repo' }));
+  const input = el('input', { type: 'search', id: 'h-search', class: 'input', placeholder: t('searchHistory'), 'aria-label': t('searchHistory'), value: history.q, autocomplete: 'off', spellcheck: 'false',
+    oninput: () => { history.q = input.value; scheduleHistory(); } });
+  const rx = el('button', { type: 'button', class: 'rx', id: 'h-regex', 'aria-pressed': String(history.regex), 'aria-label': t('regex'), title: t('regex'),
+    onclick: () => { history.regex = !history.regex; rx.setAttribute('aria-pressed', String(history.regex)); loadHistory(); input.focus(); } }, '.*');
+  const chips = el('div', { class: 'hchips', role: 'group', 'aria-label': t('kinds') }, HISTORY_KINDS.map((k) => el('button', { type: 'button', class: 'hchip', 'aria-pressed': String(history.kinds.includes(k)), onclick: (ev) => {
+    history.kinds = history.kinds.includes(k) ? history.kinds.filter((x) => x !== k) : [...history.kinds, k];
+    ev.currentTarget.setAttribute('aria-pressed', String(history.kinds.includes(k)));
+    loadHistory();
+  } }, icon('check', 's'), t('kind_' + k))));
+  const main = el('section', { class: 'card hmain', style: '--i:1', 'aria-label': t('historyTitle') },
+    el('div', { class: 'toolbar' }, el('div', { class: 'control has-lead has-trail' }, el('span', { class: 'lead' }, icon('search')), input, el('span', { class: 'trail' }, rx)),
+      el('span', { class: 'count', id: 'h-count', 'aria-live': 'polite' })),
+    el('p', { id: 'h-err', class: 'err', role: 'alert' }), chips,
+    el('div', { class: 'log-wrap' }, el('table', { class: 'log htable', id: 'h-table' })));
+  return el('div', { class: 'page', id: 'history-page' }, head, el('div', { class: 'hgrid' }, days, main));
+}
+
+function scheduleHistory() {
+  clearTimeout(history.timer);
+  history.timer = setTimeout(loadHistory, 250);
+}
+
+function historyQuery(extra = {}) {
+  const p = new URLSearchParams({ q: history.q.slice(0, 200), regex: history.regex ? '1' : '0', kinds: history.kinds.join(','), ...extra });
+  return p.toString();
+}
+
+async function loadHistoryDays() {
+  const [days, status] = await Promise.all([api('/api/history/days'), api('/api/history/status')]);
+  if (!document.getElementById('history-page')) return;
+  history.days = (days.ok && days.data.days) || [];
+  if (!history.day) history.day = history.days.length ? history.days[0].day : new Date().toISOString().slice(0, 10);
+  renderHistoryDays();
+  const repo = document.getElementById('h-repo');
+  const s = status.data || {};
+  repo.replaceChildren(
+    el('div', { class: 'mono' }, t('repoCommits', { n: (s.commits || 0).toLocaleString(locale()) })),
+    el('div', {}, s.lastCommit ? t('lastCommit', { t: fmtTime(s.lastCommit) }) : t('noCommitYet'), s.bytes ? ` · ${s.bytes >= 1048576 ? `${(s.bytes / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(s.bytes / 1024))} KB`}` : ''),
+    el('div', { class: s.git ? 'hok' : 'hbad' }, s.git ? t('repoHealthy') : t('repoUnavailable', { e: s.error || '' })));
+  loadHistory();
+}
+
+function renderHistoryDays() {
+  const list = document.getElementById('h-days');
+  if (!list) return;
+  const today = new Date().toISOString().slice(0, 10);
+  list.replaceChildren(...(history.days.length ? history.days : [{ day: history.day, entries: 0 }]).map((d) => el('li', {},
+    el('button', { type: 'button', 'aria-current': d.day === history.day ? 'date' : null, onclick: () => { history.day = d.day; renderHistoryDays(); loadHistory(); } },
+      el('span', {}, d.day === today ? t('todayDate', { d: fmtDay(d.day) }) : fmtDay(d.day)), el('span', { class: 'mono' }, t('entriesN', { n: d.entries.toLocaleString(locale()) }))))));
+}
+
+function fmtDay(day) {
+  const [y, m, d] = day.split('-').map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString(locale(), { dateStyle: 'medium' });
+}
+
+async function loadHistory() {
+  const table = document.getElementById('h-table');
+  if (!table) return;
+  const r = await api(`/api/history?${historyQuery({ day: history.day })}`);
+  const err = document.getElementById('h-err');
+  const input = document.getElementById('h-search');
+  if (r.status === 400) { setError(err, t('badRegex'), [input]); return; }
+  setError(err, r.ok ? '' : t('error'), [input]);
+  if (!r.ok) return;
+  const { entries = [], total = 0, matched = 0 } = r.data;
+  document.getElementById('h-count').textContent = t('matchCount', { n: matched, total });
+  const head = el('tr', {}, ['colTime', 'colKind', 'colDetail', 'colEntry'].map((k) => el('th', { scope: 'col' }, t(k))));
+  const cols = el('colgroup', {}, ['h-time', 'h-kind', 'h-detail', 'h-entry'].map((c) => el('col', { class: c })));
+  const rows = entries.slice(0, 500).map((e, i) => el('tr', { class: 'k-' + e.kind, style: `--i:${Math.min(i, 20)}` },
+    el('td', { class: 'when mono', 'data-label': t('colTime') }, el('time', { datetime: e.time }, new Date(e.time).toLocaleTimeString(locale(), { hour12: false }))),
+    el('td', { 'data-label': t('colKind') }, el('span', { class: 'hk' }, t('kind_' + e.kind))),
+    el('td', { class: 'mono', 'data-label': t('colDetail') }, e.detail || '–'),
+    el('td', { 'data-label': t('colEntry') }, e.text || '')));
+  table.replaceChildren(cols, el('thead', {}, head), el('tbody', {}, rows.length ? rows
+    : el('tr', {}, el('td', { colspan: 4, class: 'empty-cell' }, total ? t('noMatches') : t('noHistory')))));
+}
+
+function exportHistory(from, to) {
+  const ok = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d);
+  if (!ok(from) || !ok(to) || from > to) { toast(t('badDate')); return; }
+  location.href = `/api/history/export?${historyQuery({ from, to })}`;
+}
+
+
+// A short toast when a job moves to a new state, so the page says what just happened.
+function noticeQueueChange(prev, next) {
+  if (!prev) return;
+  const before = new Map(prev.jobs.map((j) => [j.id, j.state]));
+  for (const j of next.jobs) {
+    const was = before.get(j.id);
+    if (was === j.state) continue;
+    if (!was) toast(t('toastQueued', { name: j.name }));
+    else if (j.state === 'sending') toast(t('toastSending', { name: j.name, n: j.attempts || 1 }));
+    else if (j.state === 'printing') toast(t('toastPrinting', { name: j.name }));
+    else if (j.state === 'retrying') toast(t('toastRetrying', { name: j.name }));
+    else if (j.state === 'done') toast(t('toastDone', { name: j.name }));
+    else if (j.state === 'failed') toast(t('toastFailed', { name: j.name }));
+  }
 }
 
 // ---- settings ------------------------------------------------------------------

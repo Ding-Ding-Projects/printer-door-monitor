@@ -121,6 +121,8 @@ docker compose up -d</code></pre>
     <li><strong>Door chime:</strong> the switch, shared defaults, per-door opening and closing tunes with Preview, and the doors that ring.</li>
     <li><strong>Settings:</strong> language (English, Cantonese or both), theme, and the printer connection.</li>
     <li><strong>Door log:</strong> newest first, with a search box and a regular expression switch.</li>
+    <li><strong>Queue:</strong> print jobs Bambu Studio sent while the printer was busy. The next one is sent by itself once the printer is idle and the plate is clear; failed starts are retried, waiting longer each time, up to 20 times. Reorder, retry, cancel or pause from here.</li>
+    <li><strong>History:</strong> every printer state, error, door event, queue change and temperature sample, kept forever in a Git repository in the data volume. Search it, filter by kind, export a range or download the repository.</li>
   </ul>
   <h2>The chimes</h2>
   <table>
@@ -153,6 +155,7 @@ docker compose up -d</code></pre>
   <p>The monitor connects to the printer's MQTT service on port 8883 with TLS, as user <code>bblp</code> with the LAN access code, subscribes to <code>device/&lt;serial&gt;/report</code> and asks for a full report.</p>
   <p>It reads the doors from bits 23 to 26 of <code>print.stat</code> (front door, top cover, left door, right door), falls back to bit 23 of <code>print.home_flag</code> for the front door, and reads door detection support from bit 12 of <code>print.fun</code>. This is the decoding Bambu Studio uses; the printer maker does not document it. The first reading after connecting only records the state, so a door that is already open is not an opening.</p>
   <p>A chime is a <code>gcode_line</code> command: <code>M17</code>, <code>M400 S1</code>, one <code>M1006</code> line per note on all three buzzer voices, <code>M1006 W</code>, <code>M18</code>. It turns the motors on and releases them, so it is never sent while the printer is running, paused, preparing or slicing.</p>
+  <p>A queued job is uploaded to the printer over implicit FTPS on port 990 (the same user and access code) and started with the <code>project_file</code> MQTT command Bambu Studio sends. The queue and its files live in <code>queue/</code> in the data volume; the history is a Git repository in <code>history/</code> with one JSON lines file per day, committed every minute.</p>
   <p>The page is protected by a password (scrypt hash) and a signed session cookie. The settings, the password hash and the door log are files in the data volume.</p>
 </section>
 

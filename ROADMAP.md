@@ -1,5 +1,15 @@
 # Roadmap
 
+## Print queue and history, 1.4.0
+
+- [x] Hold print jobs from Bambu Studio and send the next one when the printer is idle and the plate is clear.
+- [x] Retry a failed upload, refused command or missing start with a growing delay, up to 20 times.
+- [x] Queue page with reorder, retry, cancel, pause and the plate-clear wait.
+- [x] Record printer states, errors, HMS codes, doors, queue, cool down, connection and temperatures in a Git repository kept forever.
+- [x] History page with days, kinds, plain or regular expression search, range export and repository download.
+- [ ] Send a queued job to a physical H2C: FTPS upload with TLS session reuse, `project_file` reply and the AMS mapping.
+- [ ] Verify the published 1.4.0 image: Compose start, git in the container, queue and history over the LAN.
+
 ## Cool-down persistence, 1.3.1
 
 - [x] Preserve an explicit on or off setting through repeated setup and restart and keep open tabs synchronized.
