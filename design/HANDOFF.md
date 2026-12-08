@@ -21,6 +21,8 @@ This folder holds the design boards for the rebuilt web page in `server/public`.
 | `Settings.dc.html` | Settings and password | 1440 x 1180 | Appearance, printer connection, change password with an error, version |
 | `PhoneMonitor.dc.html` | Narrow phone | 360 x 2700 | Monitor with bottom navigation |
 | `PhoneLog.dc.html` | Narrow phone | 360 x 2200 | Log rows as labelled cards |
+| `Queue.dc.html` | Print queue | 1440 x 1020 | Printing, retrying after a failed upload, waiting, done, cancelled |
+| `History.dc.html` | History | 1440 x 1100 | Days rail, regular expression search, kind filters, history entries, repository health |
 | `PhoneSignIn.dc.html` | Narrow phone | 360 x 780 | Sign in with the password help open |
 
 ## Tweaks

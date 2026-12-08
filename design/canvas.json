@@ -74,6 +74,22 @@
       "h": 780,
       "title": "Phone, sign in",
       "page": "phone"
+    },
+    "Queue.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 1020,
+      "title": "Print queue, every state",
+      "page": "queue"
+    },
+    "History.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 1100,
+      "title": "History manager",
+      "page": "history"
     }
   },
   "createdOnFiles": {
@@ -197,6 +213,38 @@
       "fill": "teal",
       "page": "phone",
       "text": "Sign in at 360 px with the password help open. Commands stay on one line each."
+    },
+    "title-queue": {
+      "x": 0,
+      "y": -300,
+      "kind": "title1",
+      "text": "Printer Door Monitor: Print queue",
+      "maxW": 3360,
+      "page": "queue"
+    },
+    "sticky-queue": {
+      "x": 1520,
+      "y": 0,
+      "w": 320,
+      "fill": "teal",
+      "page": "queue",
+      "text": "Print queue page. Jobs come from the Queue button in the Bambu Studio send dialog while the printer is busy. Shows every state: printing (bar shimmers), retrying after a failed upload (icon spins, Retry now and Cancel), waiting (move up, cancel), done (tick pops) and cancelled.\nTry: motion off, dark, accent.\nNot yet verified with a real queued print on the H2C."
+    },
+    "title-history": {
+      "x": 0,
+      "y": -300,
+      "kind": "title1",
+      "text": "Printer Door Monitor: History",
+      "maxW": 3360,
+      "page": "history"
+    },
+    "sticky-history": {
+      "x": 1520,
+      "y": 0,
+      "w": 320,
+      "fill": "teal",
+      "page": "history",
+      "text": "History manager. Every printer state change, error and HMS code, door movement, queue step, cool down step and connection change is written to a Git repository in the data volume, one JSON Lines file per day, committed every minute and never pruned.\nDays rail, search with the .* regular expression toggle, kind filter chips, export a range, download the whole repository.\nTry: dark, motion off."
     }
   },
   "order": [
@@ -230,6 +278,14 @@
     {
       "id": "phone",
       "name": "Narrow phone"
+    },
+    {
+      "id": "queue",
+      "name": "Print queue"
+    },
+    {
+      "id": "history",
+      "name": "History"
     }
   ]
 }
