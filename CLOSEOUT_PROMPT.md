@@ -1,7 +1,22 @@
 # Printer Door Monitor continuation
 
-Cool down now keeps the choice made on the monitor when Bambu Studio runs setup again. The dedicated Bambu Studio switch can still change it. Browser checks verified both switch positions, synchronization across two tabs, page reload, repeated setup, and a container restart. All 29 server tests passed.
+Version 1.4.0 adds a print queue and a history log kept forever.
 
-Version 1.3.0 adds separate opening and closing choices for all four doors, 24 new tunes, and M1006 pitch encoding matching Bambu Studio. Existing settings supply the defaults. The 28 server tests passed. Browser checks on the built container verified saved choices, Silent, preview requests and restoring defaults at a width of 360 pixels. Physical playback remains unverified.
+- Queue: Bambu Studio uploads a sliced 3MF to `POST /api/queue` while the printer is busy. The
+  monitor sends the next job over FTPS (port 990) and starts it with `project_file` once the printer
+  is idle, no cool down runs and the plate has been cleared after a finished print. Failed starts
+  retry after 20 s, doubling to 10 min, up to 20 attempts. The Queue page reorders, retries,
+  cancels and pauses.
+- History: every printer state, error, HMS code, door event, queue change, cool down action,
+  connection change and a 5-minute temperature sample goes into a Git repository in
+  `DATA/history`, one file per day, committed every minute. The History page searches (plain or
+  regex), filters by kind, exports a range and downloads a Git bundle.
 
-Start from main. For hardware verification, compare Preview with an idle printer opening and closing the corresponding door. Verify delivery from the image workflow for this revision. Earlier work is recorded in HANDOFF.md.
+Verified: 41 server tests; a scratch server end to end (uploads, reorder, cancel, history search,
+regex, export, bundle); both pages in a browser at 1280 and 375 pixels with live updates; the
+Image, Pages and setup wizard workflows for `ec0d7ee` are green.
+
+Not verified: sending a queued job to a physical H2C (FTPS upload with TLS session reuse, the
+`project_file` reply, AMS mapping) and the published image under Compose on a LAN host.
+
+Start from main. Earlier work is recorded in HANDOFF.md.
