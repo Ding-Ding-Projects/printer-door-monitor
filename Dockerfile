@@ -1,5 +1,7 @@
 # Printer Door Monitor: one small Node process, no build step.
 FROM node:22-alpine
+# git keeps the full history in a repository inside the data volume.
+RUN apk add --no-cache git
 ENV NODE_ENV=production PORT=8790 DATA_DIR=/data
 WORKDIR /app
 COPY server/package.json server/package-lock.json ./

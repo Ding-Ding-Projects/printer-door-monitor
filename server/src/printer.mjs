@@ -7,13 +7,16 @@ import mqtt from 'mqtt';
 import { DoorTracker, readDoors } from './door.mjs';
 import { readTemperatures } from './temperatures.mjs';
 
+// Job and error fields followed from the reports, beside the door and temperature ones.
+const EXTRA = () => ({ printError: 0, hms: [], subtask: null, percent: null, layer: null, totalLayers: null, remainingMinutes: null, nozzleTemp: null });
+
 export class PrinterLink extends EventEmitter {
   constructor({ connectTimeout = 10000, port = 8883 } = {}) {
     super();
     this.client = null;
     this.settings = null;
     this.tracker = new DoorTracker();
-    this.status = { connection: 'not-configured', error: null, supported: null, gcodeState: null, bedTemp: null, chamberTemp: null, lastReport: null };
+    this.status = { connection: 'not-configured', error: null, supported: null, gcodeState: null, bedTemp: null, chamberTemp: null, lastReport: null, ...EXTRA() };
     this.sequence = 1;
     this.connectTimeout = connectTimeout;
     this.port = port;
@@ -23,7 +26,7 @@ export class PrinterLink extends EventEmitter {
     this.stop();
     this.settings = settings && settings.host && settings.serial && settings.accessCode ? { ...settings } : null;
     this.tracker.reset();
-    this.status = { connection: this.settings ? 'connecting' : 'not-configured', error: null, supported: null, gcodeState: null, bedTemp: null, chamberTemp: null, lastReport: null };
+    this.status = { connection: this.settings ? 'connecting' : 'not-configured', error: null, supported: null, gcodeState: null, bedTemp: null, chamberTemp: null, lastReport: null, ...EXTRA() };
     this.emit('status', this.snapshot());
     if (this.settings) this.start();
   }
@@ -86,6 +89,16 @@ export class PrinterLink extends EventEmitter {
     const { bed, chamber } = readTemperatures(print);
     if (bed !== null) this.status.bedTemp = bed;
     if (chamber !== null) this.status.chamberTemp = chamber;
+    if (typeof print.nozzle_temper === 'number') this.status.nozzleTemp = print.nozzle_temper;
+    if (typeof print.print_error === 'number') this.status.printError = print.print_error;
+    if (Array.isArray(print.hms)) this.status.hms = print.hms.map((h) => hmsCode(h)).filter(Boolean);
+    if (typeof print.subtask_name === 'string') this.status.subtask = print.subtask_name;
+    if (typeof print.mc_percent === 'number') this.status.percent = print.mc_percent;
+    if (typeof print.layer_num === 'number') this.status.layer = print.layer_num;
+    if (typeof print.total_layer_num === 'number') this.status.totalLayers = print.total_layer_num;
+    if (typeof print.mc_remaining_time === 'number') this.status.remainingMinutes = print.mc_remaining_time;
+    // The printer's answer to a start command (and to other commands it acknowledges).
+    if (typeof print.command === 'string' && print.command === 'project_file') this.emit('project-reply', { result: print.result, reason: print.reason, sequence: print.sequence_id });
     const { supported, doors } = readDoors(print);
     if (supported !== null) this.status.supported = supported;
     for (const edge of this.tracker.observe(doors)) this.emit('door', edge);
@@ -97,6 +110,9 @@ export class PrinterLink extends EventEmitter {
     this.client.publish(`device/${this.settings.serial}/request`, JSON.stringify(body));
     return true;
   }
+
+  // Sends a full request body built elsewhere, with this link's next sequence number.
+  nextSequence() { return this.sequence++; }
 
   sendGcode(gcode) {
     if (!gcode) return false;
@@ -118,4 +134,13 @@ export class PrinterLink extends EventEmitter {
       old.end(true);
     }
   }
+}
+
+// HMS entries arrive as { attr, code } numbers; the readable form is AAAA_AAAA_CCCC_CCCC.
+export function hmsCode(h) {
+  if (!h || typeof h.attr !== 'number' || typeof h.code !== 'number') return null;
+  const hex = (n) => (n >>> 0).toString(16).toUpperCase().padStart(8, '0');
+  const a = hex(h.attr);
+  const c = hex(h.code);
+  return `${a.slice(0, 4)}_${a.slice(4)}_${c.slice(0, 4)}_${c.slice(4)}`;
 }
